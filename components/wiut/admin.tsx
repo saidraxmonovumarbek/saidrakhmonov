@@ -13,15 +13,19 @@ import {
   startNewRound,
   type BoardResult,
 } from "@/app/(wiut)/wiutmaxxing/actions";
-import { Label, Move, pad, Select, when } from "@/components/wiut/bits";
+import { Flag, Label, Move, pad, Select, when } from "@/components/wiut/bits";
+import { COUNTRIES, countryName } from "@/lib/wiut/countries";
 import {
+  cleanLinkedin,
   cleanRoom,
   cleanScore,
+  cleanTelegram,
   finalWeight,
   formatMark,
   grade,
   moduleMark,
   overallMark,
+  countryOf,
   rankBoard,
   REGIONS,
   whereFrom,
@@ -243,7 +247,10 @@ function StudentsTab({ board, run, pending, goToModules }: { board: Board; run: 
                   {pad(r.rank)}
                 </span>
                 <span className="min-w-0 flex-1 py-1.5">
-                  <span className="block truncate text-[15px] leading-tight font-medium">{r.student.name}</span>
+                  <span className="flex items-center gap-2 text-[15px] leading-tight font-medium">
+                    <Flag code={countryOf(r.student)} name={countryName(countryOf(r.student))} />
+                    <span className="truncate">{r.student.name}</span>
+                  </span>
                   {whereFrom(r.student) && (
                     <span className={cn("block truncate text-[11px] leading-tight", current === r.student.id ? "text-black/55" : "text-white/55")}>
                       {whereFrom(r.student)}
@@ -281,6 +288,9 @@ function StudentsTab({ board, run, pending, goToModules }: { board: Board; run: 
 
 type Draft = Record<string, { midterm: string; final: string }>;
 
+/** The "Other country…" choice in the From dropdown. */
+const OTHER = "__other";
+
 function toDraft(board: Board, student: Student | null): Draft {
   return Object.fromEntries(
     board.modules.map((m) => {
@@ -309,7 +319,13 @@ function StudentEditor({
 }) {
   const [name, setName] = useState(student?.name ?? "");
   const [room, setRoom] = useState(student?.room ?? "");
-  const [region, setRegion] = useState(student?.region ?? "");
+  // "From": a region of Uzbekistan, or OTHER and then a country
+  const [from, setFrom] = useState(student?.region ?? (student?.country && student.country !== "UZ" ? OTHER : ""));
+  const [country, setCountry] = useState(student?.country && student.country !== "UZ" ? student.country : "");
+  const [linkedin, setLinkedin] = useState(student?.linkedin ?? "");
+  const [telegram, setTelegram] = useState(student?.telegram ? `@${student.telegram}` : "");
+  const linkedinBad = cleanLinkedin(linkedin) === null;
+  const telegramBad = cleanTelegram(telegram) === null;
   const [draft, setDraft] = useState<Draft>(() => toDraft(board, student));
   const preview: Student = {
     id: student?.id ?? "preview",
@@ -324,7 +340,16 @@ function StudentEditor({
   function save(e: React.FormEvent) {
     e.preventDefault();
     const isNew = !student;
-    run(() => saveStudent({ id: student?.id, name, room, region, scores: draft }), isNew ? `${name.trim()} added` : "Saved", (b) => {
+    run(() => saveStudent({
+          id: student?.id,
+          name,
+          room,
+          region: from === OTHER ? "" : from,
+          country: from === OTHER ? country : "",
+          linkedin,
+          telegram,
+          scores: draft,
+        }), isNew ? `${name.trim()} added` : "Saved", (b) => {
       if (isNew) {
         const created = b.students.find((s) => s.name.toLowerCase() === name.trim().replace(/\s+/g, " ").toLowerCase());
         if (created) onCreated(created.id);
@@ -367,15 +392,60 @@ function StudentEditor({
               className={cn(input, "uppercase tnum")}
             />
           </Field>
-          <Field label="Region">
-            <Select value={region} onChange={setRegion} className="w-full text-[17px]" aria-label="Region">
-              <option value="">Not set</option>
-              {REGIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
+          <Field label="From">
+            <span className="flex items-center gap-3">
+              <Flag code={from === OTHER ? country || undefined : from ? "UZ" : undefined} name={from === OTHER ? countryName(country) : "Uzbekistan"} />
+              <Select value={from} onChange={setFrom} className="w-full text-[17px]" aria-label="Region">
+                <option value="">Not set</option>
+                <optgroup label="Uzbekistan">
+                  {REGIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </optgroup>
+                <option value={OTHER}>Other country…</option>
+              </Select>
+            </span>
+          </Field>
+        </div>
+        {from === OTHER && (
+          <div className="mt-6">
+            <Field label="Country">
+              <Select value={country} onChange={setCountry} className="w-full text-[17px]" aria-label="Country" required>
+                <option value="" disabled>
+                  Choose a country
                 </option>
-              ))}
-            </Select>
+                {COUNTRIES.filter(([code]) => code !== "UZ").map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        )}
+        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+          <Field label="LinkedIn" hint={linkedinBad ? <span className="font-semibold text-white">Paste the profile link, like linkedin.com/in/username</span> : undefined}>
+            <input
+              value={linkedin}
+              onChange={(e) => setLinkedin(e.target.value)}
+              placeholder="linkedin.com/in/username"
+              autoComplete="off"
+              inputMode="url"
+              aria-invalid={linkedinBad || undefined}
+              className={cn(input, "text-[15px]", linkedinBad && "border-down")}
+            />
+          </Field>
+          <Field label="Telegram" hint={telegramBad ? <span className="font-semibold text-white">Use @username or a t.me link</span> : undefined}>
+            <input
+              value={telegram}
+              onChange={(e) => setTelegram(e.target.value)}
+              placeholder="@username"
+              autoComplete="off"
+              aria-invalid={telegramBad || undefined}
+              className={cn(input, "text-[15px]", telegramBad && "border-down")}
+            />
           </Field>
         </div>
       </div>
@@ -427,7 +497,7 @@ function StudentEditor({
       </div>
 
       <div className="mt-10 flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending || !name.trim()} className={button.primary}>
+        <button type="submit" disabled={pending || !name.trim() || linkedinBad || telegramBad} className={button.primary}>
           {student ? "Save" : "Add to the board"}
         </button>
         {student && (

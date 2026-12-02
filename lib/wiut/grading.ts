@@ -1,3 +1,5 @@
+import { countryName } from "@/lib/wiut/countries";
+
 /**
  * WIUTmaxxing: the data and the maths. Pure functions, used by both the
  * public board and the admin side, so what you see while editing is exactly
@@ -39,9 +41,53 @@ export function cleanRoom(value: unknown) {
   return String(value ?? "").replace(/\s+/g, "").toUpperCase().slice(0, 10);
 }
 
+/** Where a student is from, as a flag code: "UZ" for every region of Uzbekistan. */
+export function countryOf(student: Pick<Student, "region" | "country">) {
+  return student.region ? "UZ" : student.country || undefined;
+}
+
+/** "Samarkand" for Uzbek students, "China" for others. */
+export function placeOf(student: Pick<Student, "region" | "country">) {
+  return student.region || countryName(student.country);
+}
+
 /** "402A · Samarkand", or whichever of the two is set. */
-export function whereFrom(student: Pick<Student, "room" | "region">) {
-  return [student.room, student.region].filter(Boolean).join(" · ");
+export function whereFrom(student: Pick<Student, "room" | "region" | "country">) {
+  return [student.room, placeOf(student)].filter(Boolean).join(" · ");
+}
+
+// ---------------------------------------------------------------------------
+// Profile links. Both accept whatever people paste and keep one clean form;
+// null means "that doesn't look right", "" means empty.
+
+/** "linkedin.com/in/jane", "https://www.linkedin.com/in/jane/" or "jane" -> "https://www.linkedin.com/in/jane". */
+export function cleanLinkedin(value: unknown): string | null {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  if (/linkedin\.com/i.test(raw)) {
+    try {
+      const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+      if (!/(^|\.)linkedin\.com$/i.test(url.hostname)) return null;
+      const path = url.pathname.replace(/\/+$/, "");
+      if (!/^\/(in|pub|company)\/[^/]+/i.test(path) || path.length > 120) return null;
+      return `https://www.linkedin.com${path}`;
+    } catch {
+      return null;
+    }
+  }
+  return /^[A-Za-z0-9_%-]{3,100}$/.test(raw) ? `https://www.linkedin.com/in/${raw}` : null;
+}
+
+/** "@jane", "jane", "t.me/jane" or "https://t.me/jane" -> "jane". */
+export function cleanTelegram(value: unknown): string | null {
+  const raw = String(value ?? "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/^(www\.)?(t\.me|telegram\.me)\//i, "")
+    .replace(/^@/, "")
+    .replace(/\/+$/, "");
+  if (!raw) return "";
+  return /^[A-Za-z0-9_]{4,32}$/.test(raw) ? raw : null;
 }
 
 export type Score = { midterm: number | null; final: number | null };
@@ -51,8 +97,14 @@ export type Student = {
   name: string;
   /** Dorm room, e.g. "402A". Optional. */
   room?: string;
-  /** One of REGIONS. Optional. */
+  /** One of REGIONS, for students from Uzbekistan. Optional. */
   region?: string;
+  /** ISO country code, e.g. "CN". Implied "UZ" when a region is set. Optional. */
+  country?: string;
+  /** Full LinkedIn profile URL. Optional. */
+  linkedin?: string;
+  /** Telegram username without the @. Optional. */
+  telegram?: string;
   /** Scores by module id. A missing module means no results yet. */
   scores: Record<string, Score>;
   createdAt: string;

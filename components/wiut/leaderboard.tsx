@@ -3,12 +3,16 @@
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bar, Key, Label, Move, pad, Select, when } from "@/components/wiut/bits";
+import { LinkedinIcon, TelegramIcon } from "@/components/icons";
+import { Bar, Flag, Key, Label, Move, pad, Select, when } from "@/components/wiut/bits";
+import { countryName } from "@/lib/wiut/countries";
 import {
   finalWeight,
   formatMark,
   grade,
   moduleMark,
+  countryOf,
+  placeOf,
   rankBoard,
   REGIONS,
   whereFrom,
@@ -29,17 +33,38 @@ export function Leaderboard({ board }: { board: Board }) {
   const views = useMemo(() => [{ id: "overall", code: "Overall" }, ...board.modules], [board.modules]);
   const [view, setView] = useState("overall");
   const activeView = views.some((v) => v.id === view) ? view : "overall";
+  // "From" filter: "all", "c:UZ" (a whole country) or "r:Samarkand" (a region of Uzbekistan)
   const [region, setRegion] = useState("all");
-  const regions = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const s of board.students) if (s.region) count.set(s.region, (count.get(s.region) ?? 0) + 1);
-    return REGIONS.filter((r) => count.has(r)).map((r) => ({ name: r, count: count.get(r)! }));
+  const origins = useMemo(() => {
+    const byCountry = new Map<string, number>();
+    const byRegion = new Map<string, number>();
+    for (const s of board.students) {
+      const c = countryOf(s);
+      if (c) byCountry.set(c, (byCountry.get(c) ?? 0) + 1);
+      if (s.region) byRegion.set(s.region, (byRegion.get(s.region) ?? 0) + 1);
+    }
+    return {
+      uz: byCountry.get("UZ") ?? 0,
+      regions: REGIONS.filter((r) => byRegion.has(r)).map((r) => ({ value: `r:${r}`, name: r, count: byRegion.get(r)! })),
+      countries: [...byCountry]
+        .filter(([c]) => c !== "UZ")
+        .map(([c, count]) => ({ value: `c:${c}`, name: countryName(c), count }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    };
   }, [board.students]);
-  const activeRegion = regions.some((r) => r.name === region) ? region : "all";
+  const filters = [
+    ...(origins.uz ? [{ value: "c:UZ", name: "Uzbekistan" }] : []),
+    ...origins.regions,
+    ...origins.countries,
+  ];
+  const activeRegion = filters.some((f) => f.value === region) ? region : "all";
+  const activeName = filters.find((f) => f.value === activeRegion)?.name;
   // positions stay the real ones on the whole board; the filter only hides rows
   const rows = useMemo(() => {
     const all = rankBoard(board, activeView);
-    return activeRegion === "all" ? all : all.filter((r) => r.student.region === activeRegion);
+    if (activeRegion === "all") return all;
+    const [kind, value] = [activeRegion.slice(0, 1), activeRegion.slice(2)];
+    return all.filter((r) => (kind === "r" ? r.student.region === value : countryOf(r.student) === value));
   }, [board, activeView, activeRegion]);
   const byModule = useMemo(
     () => Object.fromEntries(board.modules.map((m) => [m.id, rankBoard(board, m.id)])),
@@ -159,21 +184,35 @@ export function Leaderboard({ board }: { board: Board }) {
         </div>
       </nav>
 
-      {regions.length > 0 && (
+      {filters.length > 0 && (
         <div className="relative mt-4 flex items-center gap-3">
-          <Label className="text-white/60">Region</Label>
+          <Label className="text-white/60">From</Label>
           <Select
             value={activeRegion}
             onChange={setRegion}
-            aria-label="Filter by region"
+            aria-label="Filter by region or country"
             className="min-w-[13rem] text-[14px] font-medium"
           >
-            <option value="all">All regions</option>
-            {regions.map((r) => (
-              <option key={r.name} value={r.name}>
-                {r.name} ({r.count})
-              </option>
-            ))}
+            <option value="all">Everywhere</option>
+            {origins.uz > 0 && (
+              <optgroup label="Uzbekistan">
+                <option value="c:UZ">All of Uzbekistan ({origins.uz})</option>
+                {origins.regions.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.name} ({r.count})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {origins.countries.length > 0 && (
+              <optgroup label="Other countries">
+                {origins.countries.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.name} ({c.count})
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </Select>
           {activeRegion !== "all" && (
             <button
@@ -195,7 +234,7 @@ export function Leaderboard({ board }: { board: Board }) {
           <section aria-label={`${viewName} standings`} className="min-w-0">
             <div className="flex items-baseline justify-between border-b border-white/60 pb-2">
               <Label>
-                {viewName} standings{activeRegion !== "all" && <span className="text-white/60"> · {activeRegion}</span>}
+                {viewName} standings{activeName && <span className="text-white/60"> · {activeName}</span>}
               </Label>
               <Label className="text-white/55 tnum">
                 {activeRegion === "all" ? `${ranked}/${rows.length} ranked` : `${rows.length} ${rows.length === 1 ? "student" : "students"}`}
@@ -305,7 +344,10 @@ function StandingRow({ row, active, onSelect }: { row: Row; active: boolean; onS
         <Move move={row.move} isNew={row.isNew} />
       </span>
       <span className="min-w-0 py-1.5">
-        <span className="block truncate text-[15px] leading-tight font-medium tracking-[-0.01em]">{row.student.name}</span>
+        <span className="flex items-center gap-2 text-[15px] leading-tight font-medium tracking-[-0.01em]">
+          <Flag code={countryOf(row.student)} name={countryName(countryOf(row.student))} />
+          <span className="truncate">{row.student.name}</span>
+        </span>
         {whereFrom(row.student) && (
           <span className={cn("block truncate text-[11px] leading-tight tnum", active ? "text-black/50" : "text-white/50")}>
             {whereFrom(row.student)}
@@ -327,12 +369,15 @@ function StandingRow({ row, active, onSelect }: { row: Row; active: boolean; onS
 function Detail({ row, board, byModule, total }: { row: Row; board: Board; byModule: Record<string, Row[]>; total: number }) {
   const { student } = row;
   const g = grade(row.mark);
+  const place = placeOf(student);
+  const code = countryOf(student);
+  // their place among students from the same region (or the same country, from abroad)
   const regionPlace = useMemo(() => {
-    if (!student.region || row.mark == null) return null;
-    const mates = rankBoard(board).filter((r) => r.student.region === student.region && r.mark != null);
+    if (!place || row.mark == null) return null;
+    const mates = rankBoard(board).filter((r) => placeOf(r.student) === place && r.mark != null);
     const above = mates.filter((r) => r.mark! > row.mark!).length;
     return { rank: above + 1, of: mates.length };
-  }, [board, student.region, row.mark]);
+  }, [board, place, row.mark]);
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -343,7 +388,7 @@ function Detail({ row, board, byModule, total }: { row: Row; board: Board; byMod
       </div>
       <div className="mt-3 border-b border-white/60 pb-4">
         <h2 className="text-[clamp(2rem,4.2vw,3.6rem)] leading-[0.95] font-semibold tracking-[-0.045em] text-balance">{student.name}</h2>
-        {(student.room || student.region) && (
+        {(student.room || place) && (
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-white/75">
             {student.room && (
               <span>
@@ -351,14 +396,41 @@ function Detail({ row, board, byModule, total }: { row: Row; board: Board; byMod
                 <span className="font-semibold tnum">{student.room}</span>
               </span>
             )}
-            {student.region && (
-              <span>
-                <span className="mr-1.5 text-[11px] font-semibold tracking-[0.16em] text-white/50 uppercase">Region</span>
-                <span className="font-semibold">{student.region}</span>
-                {regionPlace && <span className="ml-1.5 text-white/55 tnum">· #{regionPlace.rank} of {regionPlace.of} here</span>}
+            {place && (
+              <span className="inline-flex items-center">
+                <span className="mr-1.5 text-[11px] font-semibold tracking-[0.16em] text-white/50 uppercase">{student.region ? "Region" : "Country"}</span>
+                <Flag code={code} name={countryName(code)} className="mr-1.5" />
+                <span className="font-semibold">{place}</span>
+                {regionPlace && regionPlace.of > 1 && <span className="ml-1.5 text-white/55 tnum">· #{regionPlace.rank} of {regionPlace.of} here</span>}
               </span>
             )}
           </p>
+        )}
+        {(student.linkedin || student.telegram) && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {student.linkedin && (
+              <a
+                href={student.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 bg-white px-3.5 py-2 text-[12px] font-semibold tracking-[0.1em] text-blue uppercase transition-opacity hover:opacity-90"
+              >
+                <LinkedinIcon className="size-3.5" aria-hidden="true" />
+                LinkedIn
+              </a>
+            )}
+            {student.telegram && (
+              <a
+                href={`https://t.me/${student.telegram}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 border border-white/50 px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:border-white"
+              >
+                <TelegramIcon className="size-3.5" aria-hidden="true" />
+                @{student.telegram}
+              </a>
+            )}
+          </div>
         )}
       </div>
 

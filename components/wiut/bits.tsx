@@ -100,3 +100,20 @@ export function Select({
     </span>
   );
 }
+
+/** A small country flag (SVGs in public/wiutmaxxing/flags, so they look the same on every computer). */
+export function Flag({ code, name, className }: { code: string | undefined; name?: string; className?: string }) {
+  if (!code) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- tiny static SVGs, nothing to optimise
+    <img
+      src={`/wiutmaxxing/flags/${code.toLowerCase()}.svg`}
+      alt={name ?? code}
+      title={name}
+      width={18}
+      height={12}
+      loading="lazy"
+      className={cn("inline-block h-3 w-[18px] shrink-0 object-cover shadow-[0_0_0_1px_rgb(0_0_0/0.12)]", className)}
+    />
+  );
+}

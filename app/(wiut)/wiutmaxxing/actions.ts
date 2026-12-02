@@ -5,7 +5,8 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkPassword, endSession, isAdmin, passwordConfigured, startSession } from "@/lib/auth";
 import { BOARD_TAG, changeBoard, readBoard } from "@/lib/wiut/data";
-import { cleanRoom, cleanScore, currentRanks, REGIONS, type Board, type Module, type Score } from "@/lib/wiut/grading";
+import { isCountry } from "@/lib/wiut/countries";
+import { cleanLinkedin, cleanRoom, cleanScore, cleanTelegram, currentRanks, REGIONS, type Board, type Module, type Score } from "@/lib/wiut/grading";
 
 export type BoardResult = { ok: true; board: Board } | { ok: false; error: string };
 
@@ -96,7 +97,15 @@ export async function moveModule(id: string, by: -1 | 1): Promise<BoardResult> {
 // ---------------------------------------------------------------------------
 // Students
 
-export type StudentInput = { id?: string; name: string; room?: string; region?: string; scores: Record<string, { midterm: unknown; final: unknown }> };
+export type StudentInput = {
+  id?: string;
+  name: string;
+  room?: string;
+  region?: string;
+  country?: string;
+  linkedin?: string;
+  telegram?: string;
+  scores: Record<string, { midterm: unknown; final: unknown }> };
 
 function cleanScores(board: Board, scores: StudentInput["scores"]): Record<string, Score> {
   const out: Record<string, Score> = {};
@@ -118,15 +127,18 @@ export async function saveStudent(input: StudentInput): Promise<BoardResult> {
     const room = cleanRoom(input.room);
     if (room && !/^[0-9A-Z-]+$/.test(room)) return "Write the room with numbers and letters only, like 402A.";
     const region = (REGIONS as readonly string[]).includes(input.region ?? "") ? input.region : undefined;
+    const country = region ? "UZ" : isCountry(input.country) ? input.country : undefined;
+    const linkedin = cleanLinkedin(input.linkedin);
+    if (linkedin === null) return "That LinkedIn link doesn't look right. Paste the profile link, like linkedin.com/in/username.";
+    const telegram = cleanTelegram(input.telegram);
+    if (telegram === null) return "That Telegram username doesn't look right. Use @username or a t.me link.";
+    const profile = { name, room: room || undefined, region, country, linkedin: linkedin || undefined, telegram: telegram || undefined };
     const existing = board.students.find((s) => s.id === input.id);
     const scores = cleanScores(board, input.scores);
     if (existing) {
-      existing.name = name;
-      existing.room = room || undefined;
-      existing.region = region;
-      existing.scores = scores;
+      Object.assign(existing, profile, { scores });
     } else {
-      board.students.push({ id: newId(), name, room: room || undefined, region, scores, createdAt: new Date().toISOString() });
+      board.students.push({ id: newId(), ...profile, scores, createdAt: new Date().toISOString() });
     }
     return board;
   });
