@@ -16,6 +16,10 @@ export const instant = false;
 
 export async function generateStaticParams() {
   const articles = await getArticles();
+  // With Cache Components this list must never be empty, or the build fails.
+  // With no published articles, return a placeholder: it matches no article,
+  // so it renders the 404 page.
+  if (articles.length === 0) return [{ slug: "__none__" }];
   return articles.map((a) => ({ slug: a.slug }));
 }
 

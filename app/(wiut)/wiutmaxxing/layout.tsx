@@ -3,7 +3,7 @@ import { Google_Sans_Flex } from "next/font/google";
 import "./wiut.css";
 
 // Fallback for OpenAI Sans (loaded in wiut.css), in case its CDN refuses.
-const fallback = Google_Sans_Flex({ variable: "--font-gsf", subsets: ["latin"], display: "swap" });
+const fallback = Google_Sans_Flex({ variable: "--font-gsf", subsets: ["latin"], display: "swap", adjustFontFallback: false });
 
 export const metadata: Metadata = {
   title: { default: "WIUTmaxxing", template: "%s · WIUTmaxxing" },
