@@ -141,12 +141,16 @@ back. The personal site lives in `app/(site)/`.
 
 - **Board** (`/wiutmaxxing`): standings for Overall and each module, with
   green/red arrows for places gained or lost, and the selected student's
-  breakdown. ↑ ↓ select a student, ← → switch tabs. It refreshes itself every
+  breakdown. Room and region show under each name, and the Region filter
+  shows one region's students with their real positions on the whole board.
+  ↑ ↓ select a student, ← → switch tabs. It refreshes itself every
   minute. It is marked `noindex`, so search engines leave real names alone.
 - **Admin** (`/wiutmaxxing/admin`): same `ADMIN_PASSWORD` as `/admin`.
   - *Modules*: short name, full name, midterm weight (final = the rest) and
     credits. The order is the order of the tabs.
-  - *Students*: full name plus midterm and final for every module.
+  - *Students*: full name, room (e.g. `402A`, saved in capitals) and region
+    (one of Uzbekistan's 14, in `REGIONS` in `lib/wiut/grading.ts`), plus
+    midterm and final for every module.
   - *Scores*: one module, every student at once, for after an exam (Enter
     jumps down a row).
   - *Arrows*: what the arrows compare with, and a button to reset them.

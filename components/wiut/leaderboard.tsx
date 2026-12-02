@@ -3,13 +3,15 @@
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bar, Key, Label, Move, pad, when } from "@/components/wiut/bits";
+import { Bar, Key, Label, Move, pad, Select, when } from "@/components/wiut/bits";
 import {
   finalWeight,
   formatMark,
   grade,
   moduleMark,
   rankBoard,
+  REGIONS,
+  whereFrom,
   type Board,
   type Row,
 } from "@/lib/wiut/grading";
@@ -27,7 +29,18 @@ export function Leaderboard({ board }: { board: Board }) {
   const views = useMemo(() => [{ id: "overall", code: "Overall" }, ...board.modules], [board.modules]);
   const [view, setView] = useState("overall");
   const activeView = views.some((v) => v.id === view) ? view : "overall";
-  const rows = useMemo(() => rankBoard(board, activeView), [board, activeView]);
+  const [region, setRegion] = useState("all");
+  const regions = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const s of board.students) if (s.region) count.set(s.region, (count.get(s.region) ?? 0) + 1);
+    return REGIONS.filter((r) => count.has(r)).map((r) => ({ name: r, count: count.get(r)! }));
+  }, [board.students]);
+  const activeRegion = regions.some((r) => r.name === region) ? region : "all";
+  // positions stay the real ones on the whole board; the filter only hides rows
+  const rows = useMemo(() => {
+    const all = rankBoard(board, activeView);
+    return activeRegion === "all" ? all : all.filter((r) => r.student.region === activeRegion);
+  }, [board, activeView, activeRegion]);
   const byModule = useMemo(
     () => Object.fromEntries(board.modules.map((m) => [m.id, rankBoard(board, m.id)])),
     [board],
@@ -146,6 +159,34 @@ export function Leaderboard({ board }: { board: Board }) {
         </div>
       </nav>
 
+      {regions.length > 0 && (
+        <div className="relative mt-4 flex items-center gap-3">
+          <Label className="text-white/60">Region</Label>
+          <Select
+            value={activeRegion}
+            onChange={setRegion}
+            aria-label="Filter by region"
+            className="min-w-[13rem] text-[14px] font-medium"
+          >
+            <option value="all">All regions</option>
+            {regions.map((r) => (
+              <option key={r.name} value={r.name}>
+                {r.name} ({r.count})
+              </option>
+            ))}
+          </Select>
+          {activeRegion !== "all" && (
+            <button
+              type="button"
+              onClick={() => setRegion("all")}
+              className="text-[11px] font-semibold tracking-[0.14em] text-white/60 uppercase transition-colors hover:text-white"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
       {board.students.length === 0 ? (
         <Empty />
       ) : (
@@ -153,9 +194,11 @@ export function Leaderboard({ board }: { board: Board }) {
           {/* standings */}
           <section aria-label={`${viewName} standings`} className="min-w-0">
             <div className="flex items-baseline justify-between border-b border-white/60 pb-2">
-              <Label>{viewName} standings</Label>
+              <Label>
+                {viewName} standings{activeRegion !== "all" && <span className="text-white/60"> · {activeRegion}</span>}
+              </Label>
               <Label className="text-white/55 tnum">
-                {ranked}/{rows.length} ranked
+                {activeRegion === "all" ? `${ranked}/${rows.length} ranked` : `${rows.length} ${rows.length === 1 ? "student" : "students"}`}
               </Label>
             </div>
             <div className="grid grid-cols-[2.2rem_3rem_minmax(0,1fr)_3.4rem] items-center gap-x-3 py-2 text-[10px] font-semibold tracking-[0.16em] text-white/45 uppercase sm:grid-cols-[2.6rem_3rem_minmax(0,1fr)_7rem_3.6rem_2.4rem]">
@@ -261,7 +304,14 @@ function StandingRow({ row, active, onSelect }: { row: Row; active: boolean; onS
       <span>
         <Move move={row.move} isNew={row.isNew} />
       </span>
-      <span className="truncate text-[15px] font-medium tracking-[-0.01em]">{row.student.name}</span>
+      <span className="min-w-0 py-1.5">
+        <span className="block truncate text-[15px] leading-tight font-medium tracking-[-0.01em]">{row.student.name}</span>
+        {whereFrom(row.student) && (
+          <span className={cn("block truncate text-[11px] leading-tight tnum", active ? "text-black/50" : "text-white/50")}>
+            {whereFrom(row.student)}
+          </span>
+        )}
+      </span>
       <span className={cn("hidden sm:block", active ? "text-blue" : "text-white")}>
         <Bar value={row.mark} />
       </span>
@@ -277,6 +327,12 @@ function StandingRow({ row, active, onSelect }: { row: Row; active: boolean; onS
 function Detail({ row, board, byModule, total }: { row: Row; board: Board; byModule: Record<string, Row[]>; total: number }) {
   const { student } = row;
   const g = grade(row.mark);
+  const regionPlace = useMemo(() => {
+    if (!student.region || row.mark == null) return null;
+    const mates = rankBoard(board).filter((r) => r.student.region === student.region && r.mark != null);
+    const above = mates.filter((r) => r.mark! > row.mark!).length;
+    return { rank: above + 1, of: mates.length };
+  }, [board, student.region, row.mark]);
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -285,9 +341,26 @@ function Detail({ row, board, byModule, total }: { row: Row; board: Board; byMod
         </Label>
         <Move move={row.move} isNew={row.isNew} />
       </div>
-      <h2 className="mt-3 border-b border-white/60 pb-4 text-[clamp(2rem,4.2vw,3.6rem)] leading-[0.95] font-semibold tracking-[-0.045em] text-balance">
-        {student.name}
-      </h2>
+      <div className="mt-3 border-b border-white/60 pb-4">
+        <h2 className="text-[clamp(2rem,4.2vw,3.6rem)] leading-[0.95] font-semibold tracking-[-0.045em] text-balance">{student.name}</h2>
+        {(student.room || student.region) && (
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-white/75">
+            {student.room && (
+              <span>
+                <span className="mr-1.5 text-[11px] font-semibold tracking-[0.16em] text-white/50 uppercase">Room</span>
+                <span className="font-semibold tnum">{student.room}</span>
+              </span>
+            )}
+            {student.region && (
+              <span>
+                <span className="mr-1.5 text-[11px] font-semibold tracking-[0.16em] text-white/50 uppercase">Region</span>
+                <span className="font-semibold">{student.region}</span>
+                {regionPlace && <span className="ml-1.5 text-white/55 tnum">· #{regionPlace.rank} of {regionPlace.of} here</span>}
+              </span>
+            )}
+          </p>
+        )}
+      </div>
 
       <div className="mt-6 flex items-end justify-between gap-6">
         <div>

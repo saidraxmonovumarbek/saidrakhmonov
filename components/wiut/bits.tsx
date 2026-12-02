@@ -75,3 +75,28 @@ export function when(iso: string | null | undefined) {
 }
 
 export const pad = (rank: number | null) => (rank == null ? "–" : String(rank).padStart(2, "0"));
+
+/** A native dropdown in the board's style: an underline, white text on the blue. */
+export function Select({
+  value,
+  onChange,
+  children,
+  className,
+  ...rest
+}: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "onChange"> & { onChange: (value: string) => void }) {
+  return (
+    <span className={cn("relative inline-block", className)}>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full cursor-pointer appearance-none border-b border-white/45 bg-transparent py-1.5 pr-7 text-inherit outline-none transition-colors hover:border-white focus:border-white [&>option]:bg-[#083d8b] [&>option]:text-white"
+        {...rest}
+      >
+        {children}
+      </select>
+      <svg viewBox="0 0 10 10" aria-hidden="true" className="pointer-events-none absolute top-1/2 right-1 size-2.5 -translate-y-1/2">
+        <path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </span>
+  );
+}

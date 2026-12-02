@@ -16,11 +16,43 @@ export type Module = {
   credits: number;
 };
 
+/** The 14 regions of Uzbekistan: 12 viloyats, Karakalpakstan and Tashkent city. */
+export const REGIONS = [
+  "Tashkent City",
+  "Tashkent Region",
+  "Andijan",
+  "Bukhara",
+  "Fergana",
+  "Jizzakh",
+  "Kashkadarya",
+  "Khorezm",
+  "Namangan",
+  "Navoiy",
+  "Samarkand",
+  "Surkhandarya",
+  "Syrdarya",
+  "Karakalpakstan",
+] as const;
+
+/** "402a" -> "402A": rooms are shown in capitals, without spaces. */
+export function cleanRoom(value: unknown) {
+  return String(value ?? "").replace(/\s+/g, "").toUpperCase().slice(0, 10);
+}
+
+/** "402A · Samarkand", or whichever of the two is set. */
+export function whereFrom(student: Pick<Student, "room" | "region">) {
+  return [student.room, student.region].filter(Boolean).join(" · ");
+}
+
 export type Score = { midterm: number | null; final: number | null };
 
 export type Student = {
   id: string;
   name: string;
+  /** Dorm room, e.g. "402A". Optional. */
+  room?: string;
+  /** One of REGIONS. Optional. */
+  region?: string;
   /** Scores by module id. A missing module means no results yet. */
   scores: Record<string, Score>;
   createdAt: string;

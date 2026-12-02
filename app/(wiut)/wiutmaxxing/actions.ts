@@ -5,7 +5,7 @@ import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkPassword, endSession, isAdmin, passwordConfigured, startSession } from "@/lib/auth";
 import { BOARD_TAG, changeBoard, readBoard } from "@/lib/wiut/data";
-import { cleanScore, currentRanks, type Board, type Module, type Score } from "@/lib/wiut/grading";
+import { cleanRoom, cleanScore, currentRanks, REGIONS, type Board, type Module, type Score } from "@/lib/wiut/grading";
 
 export type BoardResult = { ok: true; board: Board } | { ok: false; error: string };
 
@@ -96,7 +96,7 @@ export async function moveModule(id: string, by: -1 | 1): Promise<BoardResult> {
 // ---------------------------------------------------------------------------
 // Students
 
-export type StudentInput = { id?: string; name: string; scores: Record<string, { midterm: unknown; final: unknown }> };
+export type StudentInput = { id?: string; name: string; room?: string; region?: string; scores: Record<string, { midterm: unknown; final: unknown }> };
 
 function cleanScores(board: Board, scores: StudentInput["scores"]): Record<string, Score> {
   const out: Record<string, Score> = {};
@@ -115,13 +115,18 @@ export async function saveStudent(input: StudentInput): Promise<BoardResult> {
     if (!name) return "Write the student's full name.";
     const clash = board.students.find((s) => s.name.toLowerCase() === name.toLowerCase() && s.id !== input.id);
     if (clash) return `${clash.name} is already on the board.`;
+    const room = cleanRoom(input.room);
+    if (room && !/^[0-9A-Z-]+$/.test(room)) return "Write the room with numbers and letters only, like 402A.";
+    const region = (REGIONS as readonly string[]).includes(input.region ?? "") ? input.region : undefined;
     const existing = board.students.find((s) => s.id === input.id);
     const scores = cleanScores(board, input.scores);
     if (existing) {
       existing.name = name;
+      existing.room = room || undefined;
+      existing.region = region;
       existing.scores = scores;
     } else {
-      board.students.push({ id: newId(), name, scores, createdAt: new Date().toISOString() });
+      board.students.push({ id: newId(), name, room: room || undefined, region, scores, createdAt: new Date().toISOString() });
     }
     return board;
   });

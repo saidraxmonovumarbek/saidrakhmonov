@@ -13,8 +13,9 @@ import {
   startNewRound,
   type BoardResult,
 } from "@/app/(wiut)/wiutmaxxing/actions";
-import { Label, Move, pad, when } from "@/components/wiut/bits";
+import { Label, Move, pad, Select, when } from "@/components/wiut/bits";
 import {
+  cleanRoom,
   cleanScore,
   finalWeight,
   formatMark,
@@ -22,6 +23,8 @@ import {
   moduleMark,
   overallMark,
   rankBoard,
+  REGIONS,
+  whereFrom,
   type Board,
   type Module,
   type Student,
@@ -207,7 +210,8 @@ function StudentsTab({ board, run, pending, goToModules }: { board: Board; run: 
   const [selected, setSelected] = useState<string | "new">(board.students.length === 0 ? "new" : "");
   const [query, setQuery] = useState("");
   const rows = useMemo(() => rankBoard(board), [board]);
-  const shown = rows.filter((r) => r.student.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const q = query.trim().toLowerCase();
+  const shown = rows.filter((r) => `${r.student.name} ${whereFrom(r.student)}`.toLowerCase().includes(q));
   const student = board.students.find((s) => s.id === selected) ?? null;
   const current = selected === "new" ? "new" : student ? student.id : null;
 
@@ -226,7 +230,7 @@ function StudentsTab({ board, run, pending, goToModules }: { board: Board; run: 
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search…"
+            placeholder="Search name, room or region…"
             aria-label="Search students"
             className={cn(input, "mt-3 mb-1 text-[15px]")}
           />
@@ -238,7 +242,14 @@ function StudentsTab({ board, run, pending, goToModules }: { board: Board; run: 
                 <span className={cn("w-8 text-center text-[13px] font-semibold tnum", current === r.student.id ? "text-blue" : "text-white/60")}>
                   {pad(r.rank)}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{r.student.name}</span>
+                <span className="min-w-0 flex-1 py-1.5">
+                  <span className="block truncate text-[15px] leading-tight font-medium">{r.student.name}</span>
+                  {whereFrom(r.student) && (
+                    <span className={cn("block truncate text-[11px] leading-tight", current === r.student.id ? "text-black/55" : "text-white/55")}>
+                      {whereFrom(r.student)}
+                    </span>
+                  )}
+                </span>
                 <span className="text-[15px] font-semibold tnum">{formatMark(r.mark)}</span>
               </ListRow>
             </li>
@@ -297,6 +308,8 @@ function StudentEditor({
   onDeleted: () => void;
 }) {
   const [name, setName] = useState(student?.name ?? "");
+  const [room, setRoom] = useState(student?.room ?? "");
+  const [region, setRegion] = useState(student?.region ?? "");
   const [draft, setDraft] = useState<Draft>(() => toDraft(board, student));
   const preview: Student = {
     id: student?.id ?? "preview",
@@ -311,7 +324,7 @@ function StudentEditor({
   function save(e: React.FormEvent) {
     e.preventDefault();
     const isNew = !student;
-    run(() => saveStudent({ id: student?.id, name, scores: draft }), isNew ? `${name.trim()} added` : "Saved", (b) => {
+    run(() => saveStudent({ id: student?.id, name, room, region, scores: draft }), isNew ? `${name.trim()} added` : "Saved", (b) => {
       if (isNew) {
         const created = b.students.find((s) => s.name.toLowerCase() === name.trim().replace(/\s+/g, " ").toLowerCase());
         if (created) onCreated(created.id);
@@ -343,6 +356,28 @@ function StudentEditor({
             className={input}
           />
         </Field>
+        <div className="mt-6 grid grid-cols-[7rem_minmax(0,1fr)] gap-6">
+          <Field label="Room">
+            <input
+              value={room}
+              onChange={(e) => setRoom(cleanRoom(e.target.value))}
+              maxLength={10}
+              placeholder="402A"
+              autoComplete="off"
+              className={cn(input, "uppercase tnum")}
+            />
+          </Field>
+          <Field label="Region">
+            <Select value={region} onChange={setRegion} className="w-full text-[17px]" aria-label="Region">
+              <option value="">Not set</option>
+              {REGIONS.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
       </div>
 
       <div className="mt-10">
@@ -689,7 +724,7 @@ function ScoreSheet({
   );
   const [query, setQuery] = useState("");
   const sheet = useRef<HTMLDivElement>(null);
-  const shown = students.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const shown = students.filter((s) => `${s.name} ${whereFrom(s)}`.toLowerCase().includes(query.trim().toLowerCase()));
 
   const changed = students.filter((s) => {
     const sc = s.scores[mod.id];
