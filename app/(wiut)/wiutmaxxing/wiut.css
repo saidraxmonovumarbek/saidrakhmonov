@@ -95,6 +95,20 @@ input[type="number"] {
   -moz-appearance: textfield;
 }
 
+/* the region in first place breathes on the map */
+.wiut-lead {
+  animation: wiut-glow 2.6s ease-in-out infinite;
+}
+@keyframes wiut-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 1px currentColor);
+  }
+  50% {
+    filter: drop-shadow(0 0 5px currentColor);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

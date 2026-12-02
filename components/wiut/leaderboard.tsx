@@ -1,10 +1,11 @@
 "use client";
 
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useInView } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LinkedinIcon, TelegramIcon } from "@/components/icons";
 import { Bar, Flag, Key, Label, Move, pad, Select, when } from "@/components/wiut/bits";
+import { RegionLeague } from "@/components/wiut/region-map";
 import { countryName } from "@/lib/wiut/countries";
 import {
   finalWeight,
@@ -78,6 +79,9 @@ export function Leaderboard({ board }: { board: Board }) {
   const selectedId = rows.some((r) => r.student.id === picked) ? picked : (rows[0]?.student.id ?? null);
   const selected = rows.find((r) => r.student.id === selectedId) ?? null;
   const listRef = useRef<HTMLOListElement>(null);
+  // the big background number belongs to the standings: hide it over the region league
+  const regionsRef = useRef<HTMLDivElement>(null);
+  const atRegions = useInView(regionsRef, { amount: 0.15 });
 
   // live: pick up new results without a reload
   useEffect(() => {
@@ -123,19 +127,21 @@ export function Leaderboard({ board }: { board: Board }) {
   return (
     <div className="relative mx-auto flex min-h-dvh w-full max-w-[1400px] flex-col px-4 pt-6 pb-8 sm:px-8 sm:pt-10 lg:px-12">
       {/* the big number floating behind everything */}
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div
-          key={`${activeView}-${selected?.rank ?? "x"}`}
-          aria-hidden="true"
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -40 }}
-          transition={{ duration: 0.5, ease: EASE }}
-          className="pointer-events-none fixed right-[-0.06em] bottom-[-0.2em] -z-0 text-[42vw] leading-none font-semibold tracking-[-0.08em] text-white/[0.055] tnum select-none lg:text-[30vw]"
-        >
-          {selected?.rank != null ? pad(selected.rank) : ""}
-        </motion.div>
-      </AnimatePresence>
+      <div aria-hidden="true" className="transition-opacity duration-500" style={{ opacity: atRegions ? 0 : 1 }}>
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={`${activeView}-${selected?.rank ?? "x"}`}
+            aria-hidden="true"
+            initial={{ opacity: 0, y: 40 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -40 }}
+            transition={{ duration: 0.5, ease: EASE }}
+            className="pointer-events-none fixed right-[-0.06em] bottom-[-0.2em] -z-0 text-[42vw] leading-none font-semibold tracking-[-0.08em] text-white/[0.055] tnum select-none lg:text-[30vw]"
+          >
+            {selected?.rank != null ? pad(selected.rank) : ""}
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
       <header className="relative flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div>
@@ -231,7 +237,7 @@ export function Leaderboard({ board }: { board: Board }) {
       ) : (
         <div className="relative mt-8 grid flex-1 gap-x-14 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           {/* standings */}
-          <section aria-label={`${viewName} standings`} className="min-w-0">
+          <section id="standings" aria-label={`${viewName} standings`} className="min-w-0 scroll-mt-6">
             <div className="flex items-baseline justify-between border-b border-white/60 pb-2">
               <Label>
                 {viewName} standings{activeName && <span className="text-white/60"> · {activeName}</span>}
@@ -313,6 +319,17 @@ export function Leaderboard({ board }: { board: Board }) {
           </aside>
         </div>
       )}
+
+      <div ref={regionsRef}>
+        <RegionLeague
+          board={board}
+          onShowRegion={(name) => {
+            setView("overall");
+            setRegion(`r:${name}`);
+            document.getElementById("standings")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        />
+      </div>
 
       <footer className="relative mt-12 flex flex-wrap items-center justify-between gap-4 text-[11px] font-semibold tracking-[0.14em] text-white/55 uppercase">
         <span>Marks follow the WIUT scheme · just for fun</span>

@@ -145,6 +145,14 @@ back. The personal site lives in `app/(site)/`.
   (or country) under it. The From filter shows one region, all of
   Uzbekistan, or one country, keeping real positions on the whole board.
   The student panel has their LinkedIn and Telegram buttons.
+- **Region league** (further down the board): Uzbekistan drawn as dots,
+  each region coloured from red to green by the average overall mark of its
+  students (half by its place in the table, half by the average), with the
+  big number on each region, arrows for regions moving up or down, the gap
+  to the region above, and each region's best students. Only students with
+  a region count. The map comes from `scripts/wiut-uz-map.py` (instructions
+  at its top), built from geoBoundaries / OpenStreetMap (ODbL) borders into
+  `lib/wiut/uz-map.ts`; label positions are in `components/wiut/region-map.tsx`.
 - **Flags**: SVGs in `public/wiutmaxxing/flags/` from the MIT-licensed
   `country-flag-icons`; the country list is `lib/wiut/countries.ts`.
   ↑ ↓ select a student, ← → switch tabs. It refreshes itself every

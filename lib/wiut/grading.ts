@@ -246,7 +246,57 @@ export function currentRanks(board: Board): Snapshot["ranks"] {
     for (const row of rankBoard(board, view)) if (row.rank != null) ranks[row.student.id] = row.rank;
     if (Object.keys(ranks).length > 0) out[view] = ranks;
   }
+  const regions: Record<string, number> = {};
+  for (const r of regionLeague(board)) if (r.rank != null) regions[r.region] = r.rank;
+  if (Object.keys(regions).length > 0) out[REGIONS_VIEW] = regions;
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// The region league: Uzbekistan's regions against each other
+
+/** Key of the region ranks in a Snapshot (next to "overall" and the module ids). */
+export const REGIONS_VIEW = "regions";
+
+export type RegionStanding = {
+  region: string;
+  /** Students from the region with a mark, best first. */
+  ranked: Row[];
+  /** Everyone from the region, with or without marks. */
+  count: number;
+  /** Average overall mark of the ranked students. */
+  avg: number | null;
+  rank: number | null;
+  move: number | null;
+  isNew: boolean;
+};
+
+/**
+ * Every region of Uzbekistan, ranked by the average overall mark of its
+ * students. Regions with no marks yet come last, unranked.
+ */
+export function regionLeague(board: Board): RegionStanding[] {
+  const rows = rankBoard(board);
+  const table = REGIONS.map((region) => {
+    const all = rows.filter((r) => r.student.region === region);
+    const ranked = all.filter((r) => r.mark != null);
+    const avg = ranked.length ? round1(ranked.reduce((sum, r) => sum + r.mark!, 0) / ranked.length) : null;
+    return { region, ranked, count: all.length, avg };
+  });
+  table.sort((a, b) => {
+    if (a.avg == null || b.avg == null) return a.avg == null ? (b.avg == null ? 0 : 1) : -1;
+    return b.avg - a.avg || b.ranked.length - a.ranked.length || a.region.localeCompare(b.region);
+  });
+  const then = board.baseline?.ranks[REGIONS_VIEW];
+  let rank = 0;
+  let last: number | null = null;
+  return table.map((t, i) => {
+    if (t.avg == null) return { ...t, rank: null, move: null, isNew: false };
+    if (t.avg !== last) rank = i + 1;
+    last = t.avg;
+    const before = then?.[t.region];
+    return { ...t, rank, move: before != null ? before - rank : null, isNew: then != null && before == null };
+  });
 }
 
 // ---------------------------------------------------------------------------
