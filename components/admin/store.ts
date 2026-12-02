@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useSyncExternalStore } from "react";
-import { loadContent, saveSection, resetSection, type Result } from "@/app/admin/actions";
+import { loadContent, saveSection, resetSection, type Result } from "@/app/(site)/admin/actions";
 import type { Content, ContentKey } from "@/lib/content-defaults";
 
 /**

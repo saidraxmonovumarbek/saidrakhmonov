@@ -41,6 +41,11 @@ function db() {
       last_seen timestamptz NOT NULL DEFAULT now(),
       visits integer NOT NULL DEFAULT 1
     )`;
+    await sql`CREATE TABLE IF NOT EXISTS site_docs (
+      key text PRIMARY KEY,
+      value jsonb NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )`;
   })().catch((error) => {
     ready = null; // try again on the next call
     throw error;
@@ -51,15 +56,15 @@ function db() {
 // ---------------------------------------------------------------------------
 // Local file
 
-type LocalData = { content: Record<string, unknown>; visitors: Record<string, number> };
+type LocalData = { content: Record<string, unknown>; visitors: Record<string, number>; docs: Record<string, unknown> };
 const FILE = path.join(process.cwd(), ".data", "store.json");
 
 async function readLocal(): Promise<LocalData> {
   try {
     const data = JSON.parse(await fs.readFile(FILE, "utf8")) as Partial<LocalData>;
-    return { content: data.content ?? {}, visitors: data.visitors ?? {} };
+    return { content: data.content ?? {}, visitors: data.visitors ?? {}, docs: data.docs ?? {} };
   } catch {
-    return { content: {}, visitors: {} };
+    return { content: {}, visitors: {}, docs: {} };
   }
 }
 
@@ -146,4 +151,30 @@ export async function visitorStats(): Promise<{ unique: number; visits: number; 
       count(*) FILTER (WHERE last_seen > now() - interval '7 days')::int AS week
     FROM site_visitors`) as { unique: number; visits: number; today: number; week: number }[];
   return row;
+}
+
+// ---------------------------------------------------------------------------
+// Documents: one JSON value per key, for separate apps on this site
+// (e.g. the /wiutmaxxing board). Kept apart from the site's own content.
+
+export async function readDoc<T>(key: string): Promise<T | null> {
+  if (!URL) return ((await readLocal()).docs[key] as T | undefined) ?? null;
+  const { sql, ready } = db();
+  await ready;
+  const [row] = (await sql`SELECT value FROM site_docs WHERE key = ${key}`) as { value: T }[];
+  return row?.value ?? null;
+}
+
+export async function writeDoc(key: string, value: unknown) {
+  if (readOnlyHost()) throw new Error("NO_DATABASE");
+  if (!URL) {
+    const data = await readLocal();
+    data.docs[key] = value;
+    return writeLocal(data);
+  }
+  const { sql, ready } = db();
+  await ready;
+  await sql`INSERT INTO site_docs (key, value, updated_at)
+    VALUES (${key}, ${JSON.stringify(value)}::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
 }

@@ -18,7 +18,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { logout } from "@/app/admin/actions";
+import { logout } from "@/app/(site)/admin/actions";
 import { ArticleEditor } from "@/components/admin/article-editor";
 import { FieldEditor, IconButton, inputClass, itemTitle, listOps } from "@/components/admin/fields";
 import { ensureContent, restoreEditing, setEditing, useEditorState, useSave } from "@/components/admin/store";

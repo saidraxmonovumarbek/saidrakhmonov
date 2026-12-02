@@ -3,7 +3,7 @@
 import { ChevronDown, Eye, FilePlus2, LogOut, MousePointerClick, Pencil, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { logout } from "@/app/admin/actions";
+import { logout } from "@/app/(site)/admin/actions";
 import { ArticleEditor } from "@/components/admin/article-editor";
 import { FieldEditor } from "@/components/admin/fields";
 import { ensureContent, setEditing, useEditorState, useSave } from "@/components/admin/store";

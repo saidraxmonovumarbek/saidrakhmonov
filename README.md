@@ -132,6 +132,32 @@ official GitHub API is used instead.
 Theme colours are CSS variables at the top of `app/globals.css`.
 Fonts are set in `app/layout.tsx`.
 
+## WIUTmaxxing (`/wiutmaxxing`)
+
+A separate leaderboard for CIFS students in the dorm, living at
+`/wiutmaxxing`. It has its own root layout (`app/(wiut)/wiutmaxxing/`), so it
+shares nothing visible with the personal site: no nav, no footer, no links
+back. The personal site lives in `app/(site)/`.
+
+- **Board** (`/wiutmaxxing`): standings for Overall and each module, with
+  green/red arrows for places gained or lost, and the selected student's
+  breakdown. ↑ ↓ select a student, ← → switch tabs. It refreshes itself every
+  minute. It is marked `noindex`, so search engines leave real names alone.
+- **Admin** (`/wiutmaxxing/admin`): same `ADMIN_PASSWORD` as `/admin`.
+  - *Modules*: short name, full name, midterm weight (final = the rest) and
+    credits. The order is the order of the tabs.
+  - *Students*: full name plus midterm and final for every module.
+  - *Scores*: one module, every student at once, for after an exam (Enter
+    jumps down a row).
+  - *Arrows*: what the arrows compare with, and a button to reset them.
+- **Maths** (`lib/wiut/grading.ts`): module mark = midterm × weight + final ×
+  weight; with one exam in, the mark is that exam's score (marked `*`,
+  provisional). Overall = module marks averaged by credits. Equal marks share
+  a rank. Bands: 70+ First, 60 2:1, 50 2:2, 40 Third.
+- **Arrows**: edits within 3 hours of each other count as one update, and the
+  arrows compare with the table from before it.
+- Saved in the same Neon database, in a `site_docs` table (created on first use).
+
 ## Deploy
 
 Push the repository to GitHub and import it at https://vercel.com/new.

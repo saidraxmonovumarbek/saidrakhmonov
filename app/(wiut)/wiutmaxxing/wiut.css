@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/*
+ * WIUTmaxxing. Its own world: blue, white, and big type floating on the
+ * background. Nothing here is shared with the rest of the site.
+ */
+
+/* OpenAI Sans, straight from OpenAI's CDN. If a browser can't load it, the
+   stack falls back to Google Sans Flex (self-hosted by next/font). */
+@font-face {
+  font-family: "OpenAI Sans";
+  src: url("https://cdn.openai.com/common/fonts/openai-sans/v4/OpenAISans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenAI Sans";
+  src: url("https://cdn.openai.com/common/fonts/openai-sans/v4/OpenAISans-RegularItalic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenAI Sans";
+  src: url("https://cdn.openai.com/common/fonts/openai-sans/v4/OpenAISans-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenAI Sans";
+  src: url("https://cdn.openai.com/common/fonts/openai-sans/v4/OpenAISans-Semibold.woff2") format("woff2");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --blue: #083d8b;
+  --blue-deep: #062f6b;
+  --up: #1fc46b;
+  --down: #f0444a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-blue: var(--blue);
+  --color-blue-deep: var(--blue-deep);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --font-sans: "OpenAI Sans", var(--font-gsf), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--blue);
+}
+
+body {
+  min-height: 100dvh;
+  color: #fff;
+  font-family: var(--font-sans);
+  /* a quiet light from the top left, like a lit screen; still one blue */
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgb(255 255 255 / 0.07), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, rgb(0 0 0 / 0.16), transparent 70%),
+    var(--blue);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+::selection {
+  background: #fff;
+  color: var(--blue);
+}
+
+:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide number spinners in score inputs */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

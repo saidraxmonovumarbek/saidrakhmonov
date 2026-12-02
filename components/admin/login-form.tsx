@@ -2,7 +2,7 @@
 
 import { LockKeyhole } from "lucide-react";
 import { useActionState } from "react";
-import { login } from "@/app/admin/actions";
+import { login } from "@/app/(site)/admin/actions";
 import { inputClass } from "@/components/admin/fields";
 import { buttonClass, ErrorText } from "@/components/admin/ui";
 import { cn } from "@/lib/utils";
